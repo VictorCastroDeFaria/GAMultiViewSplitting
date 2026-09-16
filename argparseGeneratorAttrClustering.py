@@ -1,0 +1,125 @@
+import os
+
+from hardnessFunctions import *
+from geneticFunctionsInteger import *
+from fileUtilities import *
+
+from geneticFunctionsInteger2 import *
+
+
+from sklearn.model_selection import StratifiedKFold
+
+###############################
+
+import warnings
+warnings.filterwarnings("ignore")
+
+
+def printAllListElements(query_list):
+    query_string = ""
+    for element in query_list[:-1]:
+        query_string = query_string + str(element) + " "
+    query_string = query_string + str(query_list[-1])
+    return query_string
+
+
+
+#prob_mutation = 0.05
+#prob_crossover = 0.5
+n_generations = 50
+pop_size = 20
+number_of_points = 2
+alpha = 0.5
+
+# Iniciar o gerador de números aleatórios para funções que pedem random_state (como StratifiedKFold e StratifiedShuffleSplit)
+random_state = 15
+# Iniciar o gerador de números aleatórios
+random.seed(15)
+
+
+query_list = []
+
+great_folder = "selectedCsvSets"
+#smaller_folders = ["smallSets"]
+smaller_folders = ["marianaSouzaSets", "bigSets"]
+
+destination_folder = "attrClustering_selectedCsvSetsCommands"
+
+checkFolder(destination_folder)
+
+for smaller_folder in smaller_folders:
+    folder_path = f"{great_folder}/{smaller_folder}"
+    print(folder_path)
+    files = os.listdir(folder_path)
+    print(files)
+
+    #for n_views in [5, 10, 20]:
+    for n_views in [10]:
+        
+        checkFolder(f"{destination_folder}/{n_views}_views")
+
+        for filename in files:
+            all_path = f"{folder_path}/{filename}"
+            print(all_path)
+
+
+            working_dataset_df, target_variable = processCsvToDataFrame(all_path)
+
+            # Extração dos dados e determinação de parâmetros espefícicos
+            n_genes = working_dataset_df.shape[1]
+            n_instances = working_dataset_df.shape[0]
+
+            print(n_genes, n_instances)
+
+
+            #10-fold cross validation 
+            skf = StratifiedKFold(n_splits=10, random_state = random_state, shuffle = True)
+
+            for fold, (train_index_original, test_index) in enumerate(skf.split(working_dataset_df, target_variable)):
+                print("Fold: ", fold)
+                #print("Training:", printAllListElements(train_index_original[:5]))
+                #print("Test:", printAllListElements(test_index[:5]))
+
+                query_list.append([all_path, train_index_original, test_index])
+
+
+                for fold_iteration in range(10):
+                
+                    string_to_save = ""
+                    # Folder(s) where the datasets are stored:
+                    #print("--folder", end = " ")
+                    string_to_save = string_to_save + "--folder " + str(folder_path) + " "
+                    # Dataset's filename:
+                    #print("--filename", end = " ")
+                    string_to_save = string_to_save + "--filename " + str(filename) + " "
+                    # Fold number
+                    #print("--fold", end = " ")
+                    string_to_save = string_to_save + "--fold " + str(fold) + " "
+                    # Fold Iteration number
+                    #print("--fold_iteration", end = " ")
+                    string_to_save = string_to_save + "--fold_iteration " + str(fold_iteration) + " "
+                    # Instance Hardness Threshold
+                    #print("--alpha", end = " ")
+                    string_to_save = string_to_save + "--alpha " + str(alpha) + " "
+                    #alpha = 0.5 
+                    # Random State seting
+                    random_state = 15
+                    # Initialize the random state
+                    random.seed(random_state)
+                    ## Amount of iterations through which each fold will be executed
+                    #fold_iterations = 10
+                    # Number of Views for the Multi-View Learning
+                    #print("--n_views", end = " ")
+                    string_to_save = string_to_save + "--n_views " + str(n_views) + " "
+                    # Índices dos exemplos de treinamento (original, que vão virar treino e validação) e teste
+                    #print("--train_index_original", end = " ")
+
+                    string_to_save = string_to_save + "--train_index_original " + printAllListElements(train_index_original) + " "
+                    #printAllListElements(train_index_original)
+                    #print("--test_index")
+
+                    string_to_save = string_to_save + "--test_index " + printAllListElements(test_index) + " "
+                    #print(string_to_save)
+                    with open(f"{destination_folder}/{n_views}_views/{filename}_fold{fold}_nviews{n_views}.txt", "a") as f:
+                            f.write("python attributeClustering.py " + string_to_save + "\n")
+                            f.close()
