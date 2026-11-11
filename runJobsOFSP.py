@@ -1,15 +1,12 @@
 import subprocess
-
 import time
-import json
 import os
 
-#with open('experimentFriedman.txt', 'r') as file:
-#    commands = [line.strip() for line in file if line.strip()]
-#    #sbatch_commands = json.load(file)
-
-main_folder = "attrClustering_selectedCsvSetsCommands"
+main_folder = "OFSP_selectedCsvSetsCommands"
 views_folders = ["5_views", "10_views", "20_views"]
+
+#command_files = os.listdir(command_folder)
+#command_files = sorted(command_files)
 
 for views_folder in views_folders:
 
@@ -22,8 +19,6 @@ for views_folder in views_folders:
         if os.path.isfile(path):
             with open(path, 'r') as file:
                 commands = [line.strip() for line in file if line.strip()]
-
-
 
         # How many to run at once
             batch_size = 10

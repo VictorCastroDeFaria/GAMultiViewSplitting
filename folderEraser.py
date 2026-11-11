@@ -1,50 +1,33 @@
 import os
-import shutil
 
-def apagar_recursivamente(caminho_base):
-    if not os.path.exists(caminho_base):
-        print(f"Caminho não encontrado: {caminho_base}")
+def recursive_erasure(base_folder_path):
+    if not os.path.exists(base_folder_path):
+        print(f"Path not found: {base_folder_path}")
         return
         
-    # Percorre toda a árvore de diretórios
-    for raiz, pastas, arquivos in os.walk(caminho_base, topdown=False):
-        # Primeiro remove arquivos
+    # Goes through the entire folder tree
+    for root_folder, subfolders, arquivos in os.walk(base_folder_path, topdown=False):
+        # Removing files from the folders
         for arquivo in arquivos:
-            caminho_arquivo = os.path.join(raiz, arquivo)
+            caminho_arquivo = os.path.join(root_folder, arquivo)
             try:
                 os.remove(caminho_arquivo)
                 print(f"Arquivo removido: {caminho_arquivo}")
             except Exception as e:
                 print(f"Erro ao remover arquivo {caminho_arquivo}: {e}")
 
-        # Depois remove pastas vazias
-        for pasta in pastas:
-            caminho_pasta = os.path.join(raiz, pasta)
+        # Remove the empty subfolders
+        for subfolder in subfolders:
+            subfolder_path = os.path.join(root_folder, subfolder)
             try:
-                os.rmdir(caminho_pasta)
-                print(f"Pasta removida: {caminho_pasta}")
+                os.rmdir(subfolder_path)
+                print(f"Removed folder: {subfolder_path}")
             except Exception as e:
-                print(f"Erro ao remover pasta {caminho_pasta}: {e}")
+                print(f"Error while removing folder {subfolder_path}: {e}")
 
     print("Processo concluído!")
 
-# Exemplo de uso
+folders_to_erase = ["DISMEMBER_NB", "learningCommands_NB"]
 
-#caminhos = ["DISMEMBER_MS", "learningCommands_MsSets"]   # Altere aqui!
-
-#caminhos = ["DISMEMBER", "DISMEMBER_TAB", "DISMEMBER_MS", "DISMEMBER_STACK", "learningCommands", "learningCommands_TAB","learningCommands_NB"]   # Altere aqui!
-
-caminhos = ["DISMEMBER_NB", "learningCommands_NB"]
-
-for caminho in caminhos:
-    apagar_recursivamente(f"{caminho}")
-
-#subfolders = ["kDN_entropy_metric_f1", "kDN_entropy_metric_accuracy", "kDN_mean_metric_f1", "kDN_mean_metric_accuracy"]
-
-#view_folders = ["smallSets"]
-
-#for subfolder in subfolders:
-#    for view_folder in view_folders:
-#        path = f"{caminho}/{subfolder}/{view_folder}"
-
-#        apagar_recursivamente(path)
+for folder_to_erase in folders_to_erase:
+    recursive_erasure(f"{folder_to_erase}")

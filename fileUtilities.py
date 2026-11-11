@@ -10,9 +10,6 @@ def checkFolder(folder_name):
     if not os.path.isdir(folder_name):
         os.makedirs(folder_name)
 
-#def checkFile(file_name):
-#    if not os.path.exists(file_name):
-#        os.makedirs(file_name)
 
 def saveExperimentResults(data_entry, file_path):
     lock_path = file_path + ".lock"

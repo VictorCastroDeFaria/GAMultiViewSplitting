@@ -7,23 +7,7 @@ from scipy.stats import entropy
 def hasAllViews(solution_dict:dict):
     return not np.any([item == [] for item in solution_dict.values()])
 
-## Only for binary encodings
-#def checkFeasibility(solution:list):
-#    # Calculate the sum of elements along axis 1 (rows)
-#    row_sums = np.sum(solution, axis = 1)
-#
-#    # Calculate the sum of elements along axis 0 (columns)
-#    col_sums = np.sum(solution, axis = 0)
-#   
-#    # Check Rows
-#    row_with_zeros = np.any(row_sums == 0)
-#   
-#    # Check Columns
-#    col_with_zeros = np.any(col_sums == 0)
-#
-#    return not row_with_zeros and not col_with_zeros
-
-# Calculate the kDN measure for a set of training instances, considering neighboring instances in itself
+# Calculate the kDN measure for a set of training instances, considering neighboring instances on the training set
 def kdn_score(X, y, k):
     nbrs = NearestNeighbors(n_neighbors=k + 1, algorithm='kd_tree', metric='euclidean').fit(X)
     _, indices = nbrs.kneighbors(X)
@@ -31,7 +15,6 @@ def kdn_score(X, y, k):
     diff_class = np.tile(y, (k, 1)).transpose() != y[neighbors]
     score = np.sum(diff_class, axis=1) / k
     return score, neighbors
-
     
 # kDN estimation for a set of query instances, either by entropy-based or by mean-based estimation
 def querySamplekDN(X, y, k, query_sample, kDN_setting = 'mean'):
@@ -48,7 +31,6 @@ def querySamplekDN(X, y, k, query_sample, kDN_setting = 'mean'):
     _, query_nbrs_indices = nbrs.kneighbors(query_sample)
     query_nbrs = query_nbrs_indices[:, :-1]
 
-
     if kDN_setting == 'mean':
         
         # Estimates the test instance kDN as the average of its neighbors' kDN values
@@ -56,7 +38,6 @@ def querySamplekDN(X, y, k, query_sample, kDN_setting = 'mean'):
 
         return estimate_query_kDN
     
-
     elif kDN_setting == 'entropy':
         
         # Obtaining the entropy measure of neighbors' class distribution
@@ -72,4 +53,3 @@ def querySamplekDN(X, y, k, query_sample, kDN_setting = 'mean'):
 
     else:
         raise ValueError("You should either input 'mean' or 'entropy' for argument 'kDN_setting'")
-

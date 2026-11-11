@@ -1,40 +1,30 @@
 import random
-import numpy as np
 import os
 
 import time
 
 from hardnessFunctions import *
-#from geneticFunctionsInteger import *
 from fileUtilities import *
 
-from geneticFunctionsInteger4 import *
+from mainOptimizationFunctions import *
 from learningFunctions import *
 
-#from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
-#from sklearn.model_selection import train_test_split
-#from sklearn.ensemble import RandomForestClassifier
-#from scipy.stats import wilcoxon
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import StandardScaler
 
 import csv
-
-#from joblib import Parallel, delayed
 
 ###############################
 
 import warnings
 warnings.filterwarnings("ignore")
 
-
 from sklearn.ensemble import RandomForestClassifier
 from sklearn import svm
-from sklearn.linear_model import LogisticRegression
 from xgboost import XGBClassifier
 from sklearn.metrics import f1_score, accuracy_score
-from tabpfn import TabPFNClassifier
 
+from sklearn.naive_bayes import GaussianNB
 
 import argparse
 
@@ -53,8 +43,6 @@ parser = argparse.ArgumentParser(description="Argparse to receive arguments for 
 # 7. Split obtido por GAMVS
 # 8. Split obtido por OFSP (depois)
 # 9. n_views (talvez)
-
-alpha = 0.5 
 
 # Random State setting
 random_state = 15
@@ -107,8 +95,6 @@ time.sleep(0.2)
 print("Fold Iteration: ", fold_iteration)
 time.sleep(0.2)
 
-print("Alpha:", alpha)
-time.sleep(0.2)
 print("Number of Views:", n_views)
 time.sleep(0.2)
 print("Training data indexes (First 5 ones):", train_index_original[:5])
@@ -117,7 +103,7 @@ print("Test data indexes (First 5 ones):", test_index[:5])
 time.sleep(0.2)
 print("random_split:", random_split[:5])
 time.sleep(0.2)
-print("GAMVS_split:", best_view_split[:5])
+print("optimized_split:", best_view_split[:5])
 time.sleep(0.2)
 
 
@@ -132,19 +118,17 @@ print("-----------")
 print("Fold:",fold)
 print("Fold:",fold_iteration)
 
+# This variable used to be called "GAMVS_split", but had its name changed since it received optimized splits from other FSP methods
+optimized_split = best_view_split
 
 # Random split n_views
+n_views_random = countViews(random_split)
 
 # Opt split n_views
-
-GAMVS_split = best_view_split
-
-# Determinar o número de views de cada split
-n_views_random = countViews(random_split)
-n_views_optimized = countViews(GAMVS_split)
+n_views_optimized = countViews(optimized_split)
 
 random_splits_decoded = solutionDecoder(random_split, n_views_random)
-GAMVS_split_decoded = solutionDecoder(GAMVS_split, n_views_optimized)
+optimized_split_decoded = solutionDecoder(optimized_split, n_views_optimized)
 
 # X Train
 
@@ -168,14 +152,12 @@ random.seed(fold_iteration)
 print("------------------------")
 print('Fold:', fold, 'Fold Iteration:', fold_iteration)
 
-
 # Standard Scaling for Original Training and Testing data (must be a different scaler because the training data is different from the validation steps)
 scaler_train_original = StandardScaler()
 scaler_train_original.fit(X_train_original)
 X_train_original_scaled = pd.DataFrame(scaler_train_original.transform(X_train_original))
 X_test_scaled = pd.DataFrame(scaler_train_original.transform(X_test))
 y_test_values = y_test.values.ravel()
-
 
 # Classification methods of choice
 clf_knn = KNeighborsClassifier(n_neighbors = 7) # K-nearest Neighbors
@@ -189,19 +171,10 @@ clf_xgb = XGBClassifier(
     random_state=fold_iteration,
     n_jobs=1
 )# XGBoost
-clf_tabpfn = TabPFNClassifier() # tabPFN Classifier
+clf_gnb = GaussianNB() 
 
-#classifiers = [clf_knn, clf_svm, clf_rf, clf_tabpfn, clf_xgb]
-#classifier_names = ["kNN", "SVM", "RFC", "tabPFN", "XGB"]
-
-classifiers = [clf_knn, clf_svm, clf_rf, clf_xgb]
-classifier_names = ["kNN", "SVM", "RFC", "XGB"]
-
-#classifiers = [clf_knn]
-#classifier_names = ["kNN"]
-
-# Meta-classifier for the Stacked Aggregation step - Logistic Regression
-meta_classifier = LogisticRegression(random_state=fold_iteration)
+classifiers = [clf_knn, clf_svm, clf_rf, clf_xgb, clf_gnb]
+classifier_names = ["kNN", "SVM", "RFC", "XGB", "NB"]
 
 learning_steps = [#Single_view Accuracy
                 "single_view_acc",
@@ -210,9 +183,7 @@ learning_steps = [#Single_view Accuracy
                   # Random Maj Voting
                   "random_acc_maj_voting",
                   "random_f1_maj_voting",
-                  # Random Stacked
-                  "random_acc_stacked",
-                  "random_f1_stacked",
+
                   # Random DVS
                   "random_DVS_accuracy_mean",
                   "random_DVS_f1_mean",
@@ -220,23 +191,19 @@ learning_steps = [#Single_view Accuracy
                   "random_DVS_f1_entropy",
 
                   # GAMVS Maj Voting - GAMVS deveria ser Optimized
-                  "GAMVS_acc_maj_voting",
-                  "GAMVS_f1_maj_voting",
-                  # GAMVS Stacked 
-                  "GAMVS_acc_stacked",
-                  "GAMVS_f1_stacked",
+                  "optimized_acc_maj_voting",
+                  "optimized_f1_maj_voting",
+
                   # GAMVS DVS
-                  "GAMVS_DVS_accuracy_mean",
-                  "GAMVS_DVS_f1_mean",
-                  "GAMVS_DVS_accuracy_entropy",
-                  "GAMVS_DVS_f1_entropy"]
+                  "optimized_DVS_accuracy_mean",
+                  "optimized_DVS_f1_mean",
+                  "optimized_DVS_accuracy_entropy",
+                  "optimized_DVS_f1_entropy"]
 
 clf_and_steps = []
 
 for name in classifier_names:
     for step in learning_steps:
-        #print(len(learning_steps))
-        #print(f"{name}_{step}")
         clf_and_steps.append(f"{name}_{step}")
 
 standard_csv_columns = ["folder",
@@ -276,72 +243,29 @@ for clf, clf_name in zip(classifiers, classifier_names):
     single_view_outputs = clf.predict(X_test_scaled)
     single_view_f1 = f1_score(y_test_values, single_view_outputs, average='macro')
 
-    #print("Single view accuracy: ", single_view_acc)
-    #print("Single view F1: ", single_view_f1)
+    # Random Split - Make sure to assess the objective function with the original training data, along with the test data
+    # Majority Voting Scheme
 
-    # Random Split
-
-    # Make sure to assess the objective function with the original training data, along with the test data
-
-    random_split_oldOF = oldFitnessFunction(random_split, n_views_random, X_train_original_scaled, y_train_original, alpha)
-
-    # Voto Majoritário
-
+    # The "Complete" Fitness Functions compute all 4 possible combinations of score (F1 and Accuracy) with kDN estimation (Entropy or Mean)
     random_acc_maj_voting, random_f1_maj_voting = majorityVoteAggregationComplete(X_train_original_scaled, X_test_scaled, y_train_original, y_test, random_splits_decoded, clf)
-    #print("random_acc_maj_voting", random_acc_maj_voting)
-    #print("random_f1_maj_voting", random_f1_maj_voting)
 
-    # Agregação em pilha (Stacked) - meta classifier (Logistic Regression)
-
-    random_acc_stacked, random_f1_stacked = stackedAggregationComplete(X_train_original_scaled, X_test_scaled, y_train_original, y_test, random_splits_decoded, clf, meta_classifier)
-    #print("random_acc_stacked", random_acc_stacked)
-    #print("random_f1_stacked", random_f1_stacked)
-
-    # (Dynamic View Selection) - Baseado em dificuldade a nível de instância
-
+    # (Dynamic View Selection) - Based on instance-level classification difficulty
     random_DVS_accuracy_mean, random_DVS_f1_mean, random_DVS_accuracy_entropy, random_DVS_f1_entropy = fitnessFunctionUnconstrainedComplete(random_split, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
-    #print("random_DVS_accuracy_mean", random_DVS_accuracy_mean)
-    #print("random_DVS_f1_mean", random_DVS_f1_mean)
-    #print("random_DVS_accuracy_entropy", random_DVS_accuracy_entropy)
-    #print("random_DVS_f1_entropy", random_DVS_f1_entropy)
 
-    # Votação ponderada (talvez)
 
-    # Optimized Split (GAMVS)
+    # Optimized Split (GAMVS) - Make sure to assess the objective function with the original training data, along with the test data
+    # Majority Voting Scheme
 
-    # Make sure to assess the objective function with the original training data, along with the test data
-    optimized_split_oldOF = oldFitnessFunction(GAMVS_split, n_views_optimized, X_train_original_scaled, y_train_original, alpha)
-    #print("random_mean_accuracy", random_mean_accuracy)
+    # The "Complete" Fitness Functions compute all 4 possible combinations of score (F1 and Accuracy) with kDN estimation (Entropy or Mean)
+    optimized_acc_maj_voting, optimized_f1_maj_voting = majorityVoteAggregationComplete(X_train_original, X_test, y_train_original, y_test, optimized_split_decoded, clf)
 
-    # Voto Majoritário
-    GAMVS_acc_maj_voting, GAMVS_f1_maj_voting = majorityVoteAggregationComplete(X_train_original, X_test, y_train_original, y_test, GAMVS_split_decoded, clf)
-    #print("GAMVS_acc_maj_voting", GAMVS_acc_maj_voting)
-    #print("GAMVS_f1_maj_voting", GAMVS_f1_maj_voting)
-
-    # Agregação em pilha (Stacked)
-
-    GAMVS_acc_stacked, GAMVS_f1_stacked = stackedAggregationComplete(X_train_original, X_test, y_train_original, y_test, GAMVS_split_decoded, clf, meta_classifier)
-    #print("GAMVS_acc_stacked", GAMVS_acc_stacked)
-    #print("GAMVS_f1_stacked", GAMVS_f1_stacked)
-
-    # (Dynamic View Selection) - Baseado em dificuldade a nível de instância
-    GAMVS_DVS_accuracy_mean, GAMVS_DVS_f1_mean, GAMVS_DVS_accuracy_entropy, GAMVS_DVS_f1_entropy = fitnessFunctionUnconstrainedComplete(GAMVS_split, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
-    #print("GAMVS_DVS_accuracy_mean", GAMVS_DVS_accuracy_mean)
-    #print("GAMVS_DVS_f1_mean", GAMVS_DVS_f1_mean)
-    #print("GAMVS_DVS_accuracy_entropy", GAMVS_DVS_accuracy_entropy)
-    #print("GAMVS_DVS_f1_entropy", GAMVS_DVS_f1_entropy)
-
+    # (Dynamic View Selection) - Based on instance-level classification difficulty
+    optimized_DVS_accuracy_mean, optimized_DVS_f1_mean, optimized_DVS_accuracy_entropy, optimized_DVS_f1_entropy = fitnessFunctionUnconstrainedComplete(optimized_split, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
 
     time2 = time.time()
+
     print("Using technique ", clf_name, ": ", seconds_to_hms(time2 - time1))
     print("---------------------")
-        # Votação ponderada (talvez)
-
-    #print("Accuracies (DVS - Mean): (Optimized) ", GAMVS_DVS_accuracy_mean, " (Random) ",  random_DVS_accuracy_mean)
-    #print("F1 Scores (DVS - Mean): (Optimized) ", GAMVS_DVS_f1_mean, " (Random) ",  random_DVS_f1_mean)
-    #print("Accuracies (DVS - Entropy): (Optimized) ", GAMVS_DVS_accuracy_entropy, " (Random) ",  random_DVS_accuracy_entropy)
-    #print("F1 Scores (DVS - Entropy): (Optimized) ", GAMVS_DVS_f1_entropy, " (Random) ",  random_DVS_f1_entropy)
-    #print("---------------------")
 
     learning_results = [#Single_view Accuracy
                 single_view_acc,
@@ -350,9 +274,7 @@ for clf, clf_name in zip(classifiers, classifier_names):
                 # Random Maj Voting
                 random_acc_maj_voting,
                 random_f1_maj_voting,
-                # Random Stacked
-                random_acc_stacked,
-                random_f1_stacked,
+
                 # Random DVS
                 random_DVS_accuracy_mean,
                 random_DVS_f1_mean,
@@ -360,20 +282,17 @@ for clf, clf_name in zip(classifiers, classifier_names):
                 random_DVS_f1_entropy,
 
                 # GAMVS Maj Voting
-                GAMVS_acc_maj_voting,
-                GAMVS_f1_maj_voting,
-                # GAMVS Stacked 
-                GAMVS_acc_stacked,
-                GAMVS_f1_stacked,
+                optimized_acc_maj_voting,
+                optimized_f1_maj_voting,
+
                 # GAMVS DVS
-                GAMVS_DVS_accuracy_mean,
-                GAMVS_DVS_f1_mean,
-                GAMVS_DVS_accuracy_entropy,
-                GAMVS_DVS_f1_entropy]
+                optimized_DVS_accuracy_mean,
+                optimized_DVS_f1_mean,
+                optimized_DVS_accuracy_entropy,
+                optimized_DVS_f1_entropy]
 
     learning_results_all = learning_results_all + learning_results
 
-    #print(len(learning_results_all))
 
 first_columns = [folder,
                 dataset,
@@ -393,12 +312,10 @@ with open(csv_file_path,'a') as file:
 
     #----------------------------------------------
 
-
 #f"{saving_folder}/Learning_{n_views_random}_views.csv"
 json_file_path = f"{destination_folder}/{destination_folder}.json"
 
 json_data_entry = {key: value for key, value in zip(csv_columns_list, csv_results_list)}
 
-#print(json_data_entry)
 
 saveExperimentResults(json_data_entry, file_path = json_file_path)

@@ -5,20 +5,12 @@ import os
 import time
 
 from hardnessFunctions import *
-#from geneticFunctionsInteger import *
 from fileUtilities import *
 
-from geneticFunctionsInteger3 import *
+from mainOptimizationFunctions import *
 
-
-from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
-
-
-from sklearn.model_selection import train_test_split
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.preprocessing import StandardScaler
-from scipy.stats import wilcoxon
-from sklearn.neighbors import KNeighborsClassifier
+from sklearn import svm
 
 import csv
 
@@ -31,23 +23,14 @@ warnings.filterwarnings("ignore")
 
 import argparse
 
-from sklearn.cluster import KMeans
-
 # Cria o parser
 parser = argparse.ArgumentParser(description="Argparse to receive arguments for the AG execution")
 
-#(folder, 
-#filename,
-#fold,
-#fold_iteration,
-#train_index_original, 
-#test_index, 
-#n_views)
 
-def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, test_index, n_views):
+def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, test_index, n_views, performance_metric):
 
+    
     dataset_path = f"{folder}/{filename}"
-
     working_dataset_df, target_variable = processCsvToDataFrame(dataset_path)
 
     # Data extraction and specific parameters:
@@ -59,8 +42,7 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
     print("n_classes", n_classes)
 
     print("-----------")
-    print("Fold:",fold)
-    print("Fold Iteration:",fold_iteration)
+    print("Fold: ", fold, " Fold Iteration:", fold_iteration)
 
     # Split data into Original Training and Test data:
     X_train_original = working_dataset_df.iloc[train_index_original]
@@ -75,12 +57,10 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
   
     # Determining the random seed for the entire experiment (depends on the fold iteration)
     random.seed(fold_iteration) 
-
-    print("------------------------")
-    print('Fold:', fold, 'Fold Iteration:', fold_iteration)
         
     # Classification method of choice
-    clf = KNeighborsClassifier(n_neighbors = 7)
+    # For OFSP, the literature used SVM as base classifier, which can be a bit more expensive
+    clf = svm.SVC(decision_function_shape='ovo')
         
     # Standard Scaling for Original Training and Testing data (must be a different scaler because the training data is different from the validation steps)
     scaler_train_original = StandardScaler()
@@ -92,58 +72,48 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
     # Single-view assessment
     single_view_model = clf.fit(X_train_original_scaled, y_train_original_values)
     single_view_accuracy = single_view_model.score(X_test_scaled,y_test_values)
-    print("Single view accuracy: ",single_view_accuracy)
+    single_view_outputs = single_view_model.predict(X_test_scaled)
+    single_view_f1 = f1_score(y_test_values, single_view_outputs, average='macro')
+    print("Single View Accuracy: ", single_view_accuracy)
+    print("Single View F1: ", single_view_f1)
 
 
     # Initializing random splits
     random_split = initializeIndividual(n_genes, n_views)
-
+    
     # Make sure to assess the objective function with the original training data, along with the test data
-    random_mean_accuracy = fitnessFunction2(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
-    random_split_oldOF = oldFitnessFunction2(random_split, n_views, X_train_original_scaled, y_train_original, alpha)
+    random_mean_accuracy = fitnessFunction(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, performance_metric = "accuracy")
+    # Make sure to assess the objective function with the original training data, along with the test data
+    random_split_f1 = fitnessFunction(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, performance_metric = "f1")
 
-    print("Random Split Score (accuracy): ", random_mean_accuracy)
+    print(f"Random Split Score (accuracy): ", round(random_mean_accuracy,2), " F1 Score: ", round(random_split_f1,2))
+
+    # There must be a different random state each time the GA is initialized, to be used in the Stratified Shuffle Split (Validation data reshuffling)
+    random_shuffle_state = random.randint(1,100)
+    print("Random Shuffle State", random_shuffle_state)
+
 
     # best_individual, best_score, mean_scores, max_scores, std_scores, population, mean_rand_scores, std_rand_scores, amount_unfeasible
 
-    # Transposition of tabular data - in this approach, the features will be the "points" to be clustered
-    train_data_transposed = X_train_original_scaled.T
-
-    # Obtaining the feature clusters, which will be the views
-    kmeans_clusters = KMeans(n_clusters = n_views, random_state = fold_iteration, n_init="auto").fit(train_data_transposed)
-    best_view_split = list(integerReorder(list(kmeans_clusters.labels_)))
+    # Initializing optimized view splits - Via Optimal Feature Set Partition
+    time1 = time.time()
+    best_view_split = optimalFeatureSetPartitioning(n_views,
+                    X_train_original,
+                    y_train_original,
+                    classifier = clf,
+                    random_shuffle_state = random_shuffle_state,
+                    performance_metric=performance_metric)
+    
+    best_n_views = countViews(best_view_split)
+    time2 = time.time()
+    # Clear the line and print the bar
+    print("Elapsed time: ", seconds_to_hms(time2 - time1), flush=True)
 
     # Make sure to assess the objective function with the original training data, along with the test data
-    optimized_split_oldOF = oldFitnessFunction2(best_view_split, n_views, X_train_original_scaled, y_train_original, alpha)
-    optimized_mean_accuracy = fitnessFunction2(best_view_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
+    optimized_mean_accuracy = fitnessFunction(best_view_split, best_n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, performance_metric = "accuracy")
+    optimized_split_f1 = fitnessFunction(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, performance_metric = "f1")
 
-    best_n_views = countViews(best_view_split)
-    #print(random_split[10:30])
-    #print(best_view_split[10:30])
-
-
-    print("Mean Accuracies: (Optimized - AttrClust) ", optimized_mean_accuracy, " (Random) ",  random_mean_accuracy)
-
-    random_minKDN_train = minimumTrainKDN(random_split, n_views, X_train_original_scaled, y_train_original)
-    opt_minKDN_train = minimumTrainKDN(best_view_split, best_n_views, X_train_original_scaled, y_train_original)
-        
-    # Calculate how many instances are easier in the easiest view of the optmimized split
-    # rather than in the easiest view of the random split (Train set)
-    opt_easier_train = calculateSurpassing(random_minKDN_train, opt_minKDN_train)
-        
-    random_minKDN_test = minimumTestKDN(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
-    opt_minKDN_test = minimumTestKDN(best_view_split, best_n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf)
-                
-    # Calculate how many instances are easier in the easiest view of the optmimized split
-    # rather than in the easiest view of the random split (Test set, estimated kDN)
-    opt_easier_test = calculateSurpassing(random_minKDN_test, opt_minKDN_test)
-
-    mean_kdn_random_train = np.mean(random_minKDN_train)
-    mean_kdn_opt_train = np.mean(opt_minKDN_train)
-
-    mean_kdn_random_test = np.mean(random_minKDN_test)
-    mean_kdn_opt_test = np.mean(opt_minKDN_test)
-
+    print("Mean Accuracies: (Optimized) ", optimized_mean_accuracy, " (Random) ",  random_mean_accuracy)
 
     # Writing the results to save later
     with open(csv_file_path,'a') as file:
@@ -153,48 +123,39 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
                               filename,
                   fold,
                   fold_iteration,
-                  alpha,
                   n_genes,
                   n_views,
-                  best_n_views,
                   n_instances,
-
-                  n_classes,
-
+   
                   single_view_accuracy,
                   random_mean_accuracy,
                   optimized_mean_accuracy,
-                  random_split_oldOF,
-                  optimized_split_oldOF,
-                  mean_kdn_random_train,
-                mean_kdn_opt_train,
-                opt_easier_train,
-                mean_kdn_random_test,
-                mean_kdn_opt_test,
-                opt_easier_test])
+                  
+                  
+                single_view_f1,
+                  random_split_f1,
+                  optimized_split_f1])
 
 
 
-    # Saving data to .josn file step
+    # Saving data to .json file step
 
     #json_file_path = f"{folder}_{filename}_results.json"
 
     json_data_entry = {
 
         "folder": folder,
-        "file": filename,
+        "dataset": filename,
         "fold": fold,
         "fold_iteration": fold_iteration,
         "n_genes": n_genes, # Number of genes (features)
         "n_views": n_views,
-        "best_n_views": best_n_views,
         "n_instances": n_instances,
         'n_classes': n_classes, # Number of classes, since datasets are multiclass
-        'alpha': alpha, # Instance-based difficulty measure threshold - for purposes other than optimization
-
 
         #----------------------------------------
-        "best_view_split": best_view_split,
+
+        "best_view_split": best_view_split, # Via OFSP
         "random_split": random_split,
 
         "train_index_original": train_index_original, # The original index for the training instances
@@ -202,26 +163,18 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
 
         #------------------------------------------
 
+        # Accuracy Scores
         "single_view_accuracy": single_view_accuracy,
         "random_mean_accuracy": random_mean_accuracy, # Via Dynamic View Selection
         "optimized_mean_accuracy": optimized_mean_accuracy, # Via Dynamic View Selection
-        "random_split_oldOF": random_split_oldOF,
-        "optimized_split_oldOF": optimized_split_oldOF,
 
-        "mean_kdn_random_train": mean_kdn_random_train,
-        "mean_kdn_opt_train": mean_kdn_opt_train,
+        # F1 Scores
+	    "single_view_f1": single_view_f1,
+        "random_split_f1": random_split_f1, # Via Dynamic View Selection
+        "optimized_split_f1": optimized_split_f1 # Via Dynamic View Selection
 
-            # Calculate how many instances are easier in the easiest view of the optmimized split
-            # rather than in the easiest view of the random split (Test set)
-        "opt_easier_train": opt_easier_train,
-
-        "mean_kdn_random_test": mean_kdn_random_test,
-        "mean_kdn_opt_test": mean_kdn_opt_test,
-
-            # Calculate how many instances are easier in the easiest view of the optmimized split
-            # rather than in the easiest view of the random split (Test set)
-        "opt_easier_test": opt_easier_test,
         #----------------------------------------
+
     }
 
     saveExperimentResults(json_data_entry, file_path=json_file_path)
@@ -238,26 +191,14 @@ parser.add_argument("--fold", type=int, help="Fold number")
 # Fold Iteration number
 parser.add_argument("--fold_iteration", type=int, help="Fold Iteration number")
 
-
-#prob_mutation = 0.05
-#prob_crossover = 0.50
-
-
-# Instance Hardness Threshold
-parser.add_argument("--alpha", type=float, help="Instance Hardness Threshold")
-#alpha = 0.5 
-
 # Random State seting
 random_state = 15
 
-## Initialize the random state
-#random.seed(random_state)
-
-## Amount of iterations through which each fold will be executed
-#fold_iterations = 10
-
 # Number of Views for the Multi-View Learning
 parser.add_argument("--n_views", type=int, help="Number of Views for the Multi-View Learning") 
+
+# How the GA assess classification performance
+parser.add_argument("--performance_metric", type=str, help="Accuracy or F1, assessing classification performance")
 
 # Índices dos exemplos de treinamento (original, que vão virar treino e validação) e teste
 parser.add_argument("--train_index_original", type=int, nargs="+", help="Original Training Set samples indexes")
@@ -272,77 +213,63 @@ folder = args.folder
 filename = args.filename
 fold = args.fold
 fold_iteration = args.fold_iteration
-
-alpha = args.alpha
 n_views = args.n_views
-
 train_index_original = args.train_index_original
 test_index = args.test_index
+performance_metric = args.performance_metric
 
-print("Alpha: ", alpha)
 
 register_list = [[folder, filename, fold, fold_iteration, train_index_original, test_index, n_views]]
 
-print("Folder:", folder, end = " ") 
+print("Folder:", folder) 
 time.sleep(0.2)
-print("File:", filename, end = " ")
+print("File:", filename)
 time.sleep(0.2)
-print("Fold:", fold, end = " ")
+print("Fold:", fold)
 time.sleep(0.2)
-print("Fold Iteration: ", fold_iteration, end = " ")
+print("Fold Iteration: ", fold_iteration)
 time.sleep(0.2)
-print("Alpha:", alpha, end = " ")
+print("Number of Views:", n_views)
 time.sleep(0.2)
-print("Number of Views:", n_views, end = " ")
+print("Training data indexes (First 5 ones):", train_index_original[:5])
 time.sleep(0.2)
-#print("Training data indexes (First 5 ones):", train_index_original[:5])
-#time.sleep(0.2)
-#print("Test data indexes (First 5 ones):", test_index[:5])
-#time.sleep(0.2)
+print("Test data indexes (First 5 ones):", test_index[:5])
+time.sleep(0.2)
 
-json_file_path = f"AttributeClustering_{n_views}_views.json"
-csv_file_path = f'AttributeClustering_{n_views}_views.csv'
+print("performance_metric", performance_metric)
+time.sleep(0.2)
 
-#first_gen_mutation = 0.5
+saving_folder = f"Results_OFSP_Baseline_{n_views}_views_{performance_metric}"
 
+checkFolder(saving_folder)
 
-#register_list.append([folder, filename, fold, fold_iteration, train_index_original, test_index, n_views])
+json_file_path = f"{saving_folder}/OFSP_Baseline_{performance_metric}_{n_views}_views.json"
+csv_file_path = f"{saving_folder}/OFSP_Baseline_{performance_metric}_{n_views}_views.csv"
 
 #----------------------------------------------
 
-#def checkFile(file_name):
-#    if not os.path.exists(file_name):
-#        os.makedirs(file_name)
 if not os.path.exists(csv_file_path):
     with open(csv_file_path,'a') as file:
         data_writer = csv.writer(file, delimiter=',', quotechar='"', quoting=csv.QUOTE_MINIMAL,lineterminator = '\n')
     
         data_writer.writerow(["folder",
-                              "file",
-                                  "fold",
-                                  "fold_iteration",
-                                  "alpha",
-                                  "n_genes",
-                                  "n_views",
-                                  "best_n_views",
+                              "filename",
+                                "fold",
+                                "fold_iteration",
+                                "n_genes",
+                                "n_views",
                                "n_instances",
 
-                                  "n_classes",
+                                "single_view_accuracy",
+                                "random_mean_accuracy",
+                                "optimized_mean_accuracy",
+                                
+                                "single_view_f1",
+                                "random_split_f1",
+                                "optimized_split_f1"
 
-
-                                  "single_view_acc",
-                                  "random_split_acc",
-                                  "opt_split_acc",
-
-                                  "random_split_old_OF",
-                                  "opt_split_old_OF",
-                                "mean_kdn_random_train",
-                                "mean_kdn_opt_train",
-                                "opt_easier_train",
-                                "mean_kdn_random_test",
-                                "mean_kdn_opt_test",
-                                "opt_easier_test"])
-
+                                ])
+#----------------------------------------------
 #----------------------------------------------
 
 Parallel(n_jobs = 1)(delayed(trainingFolds)(folder, 
@@ -351,7 +278,8 @@ Parallel(n_jobs = 1)(delayed(trainingFolds)(folder,
                                                  fold_iteration,
                                                  train_index_original, 
                                                  test_index, 
-                                                 n_views) for [folder, filename, fold, fold_iteration, train_index_original, test_index, n_views] in register_list)
+                                                 n_views,
+                                                 performance_metric) for [folder, filename, fold, fold_iteration, train_index_original, test_index, n_views] in register_list)
 
 #----------------------------------------------
 
