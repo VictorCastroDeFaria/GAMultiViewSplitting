@@ -85,7 +85,7 @@ def kdnPerView(solution: list, n_views: int, dataset, target_variable):
     return kDN_series
 
 # Dynamic View Selection, using the mean of neighbors' kDN estimation as difficulty metric
-def faramarzLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting = "mean", performance_metric = "accuracy"):
+def DVSLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting = "mean", performance_metric = "accuracy"):
     query_kDN_per_view = []
     outputs_per_view = []
     
@@ -121,15 +121,15 @@ def faramarzLearning(X_train, X_test, y_train, y_test, decoded_splits, classifie
         each_instance_min_kdn.append(easiest_view_kDN)
 
     if performance_metric == 'accuracy':
-        faramarz_accuracy = accuracy_score(y_test_values, dynamically_selected_outputs)
+        DVS_accuracy = accuracy_score(y_test_values, dynamically_selected_outputs)
     
-        return faramarz_accuracy, each_instance_min_kdn
+        return DVS_accuracy, each_instance_min_kdn
     
 
     elif performance_metric == 'f1':
-        faramarz_accuracy = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
+        DVS_f1 = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
     
-        return faramarz_accuracy, each_instance_min_kdn        
+        return DVS_f1, each_instance_min_kdn        
 
 
     else:
@@ -152,7 +152,7 @@ def fitnessFunction(solution: list, n_views, X_train, y_train, X_test, y_test, c
         print("UNFEASIBLE")
         return 0 # Arbitrarily low value
 
-    fitness_score, _ = faramarzLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting , performance_metric)
+    fitness_score, _ = DVSLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting , performance_metric)
     return fitness_score
 
 # Fitness Function for the unconstrained algorithm
@@ -161,7 +161,7 @@ def fitnessFunctionUnconstrained(solution: list, X_train, y_train, X_test, y_tes
     solution_n_views = countViews(solution)
     decoded_splits = solutionDecoder(solution, solution_n_views)
 
-    fitness_score, _ = faramarzLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting , performance_metric)
+    fitness_score, _ = DVSLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting , performance_metric)
     return fitness_score
 
 # =============================================================================
@@ -831,7 +831,7 @@ def minimumTestKDN(solution: list, n_views, X_train, y_train, X_test, y_test, cl
         return [1 for item in range(len(X_test))] # Valor arbitrariamente grande
 
     #return kDN_series[0]
-    _, minimum_test_kdn = faramarzLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting = "mean", performance_metric = "accuracy")
+    _, minimum_test_kdn = DVSLearning(X_train, X_test, y_train, y_test, decoded_splits, classifier, kDN_setting = "mean", performance_metric = "accuracy")
     return minimum_test_kdn
 
 def minimumTrainKDN(solution:list, n_views: int, dataset, target_variable):

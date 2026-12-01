@@ -14,15 +14,15 @@ def fitnessFunctionUnconstrainedComplete(solution: list, X_train, y_train, X_tes
     solution_n_views = countViews(solution)
     decoded_splits = solutionDecoder(solution, solution_n_views)
 
-    faramarz_accuracy_mean, faramarz_f1_mean, faramarz_accuracy_entropy, faramarz_f1_entropy = faramarzLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, classifier)
-    return faramarz_accuracy_mean, faramarz_f1_mean, faramarz_accuracy_entropy, faramarz_f1_entropy
+    DVS_accuracy_mean, DVS_f1_mean, DVS_accuracy_entropy, DVS_f1_entropy = DVSLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, classifier)
+    return DVS_accuracy_mean, DVS_f1_mean, DVS_accuracy_entropy, DVS_f1_entropy
 
 # =============================================================================
 # 
 # =============================================================================
 
 # The "Complete" Fitness Functions compute all 4 possible combinations of score (F1 and Accuracy) with kDN estimation (Entropy or Mean)
-def faramarzLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, classifier):
+def DVSLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, classifier):
     query_kDN_per_view = []
     outputs_per_view = []
     
@@ -56,9 +56,9 @@ def faramarzLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, c
         dynamically_selected_outputs.append(outputs_per_view[easiest_view_index][instance_index])
         each_instance_min_kdn.append(easiest_view_kDN)
 
-    faramarz_accuracy_mean = accuracy_score(y_test_values, dynamically_selected_outputs)
+    DVS_accuracy_mean = accuracy_score(y_test_values, dynamically_selected_outputs)
     
-    faramarz_f1_mean  = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
+    DVS_f1_mean  = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
 
     # -------------------------------------------------
 
@@ -95,11 +95,11 @@ def faramarzLearningComplete(X_train, X_test, y_train, y_test, decoded_splits, c
         dynamically_selected_outputs.append(outputs_per_view[easiest_view_index][instance_index])
         each_instance_min_kdn.append(easiest_view_kDN)
 
-    faramarz_accuracy_entropy = accuracy_score(y_test_values, dynamically_selected_outputs)
+    DVS_accuracy_entropy = accuracy_score(y_test_values, dynamically_selected_outputs)
     
-    faramarz_f1_entropy  = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
+    DVS_f1_entropy  = f1_score(y_test_values, dynamically_selected_outputs, average='macro')
     
-    return faramarz_accuracy_mean, faramarz_f1_mean, faramarz_accuracy_entropy, faramarz_f1_entropy
+    return DVS_accuracy_mean, DVS_f1_mean, DVS_accuracy_entropy, DVS_f1_entropy
 
 # The "Complete" Fitness Functions compute all 4 possible combinations of score (F1 and Accuracy) with kDN estimation (Entropy or Mean)
 def majorityVoteAggregationComplete(X_train, X_test, y_train, y_test, decoded_splits, classifier):
