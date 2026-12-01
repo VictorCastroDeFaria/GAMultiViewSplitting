@@ -1,0 +1,26 @@
+Create a virtual environment:
+python -m venv venvname
+(venvname stands for whatever name you'd like to give the new virtual environment)
+
+Activate virtual environment (Unix-based machines):
+source venv/bin/activate
+
+ON WINDOWS:
+.\venv\Scripts\activate
+
+Deactivate virtual environment:
+deactivate
+
+Install the libraries listed on the requirements.txt file:
+pip install -r requirements.txt
+
+List all packages installed with pip to current environment:
+pip list
+
+Add a virtual environment as a Jupyter Kernel (requires ipykernel library):
+python -m ipykernel install --user --name=venv --display-name "Python (venv)"
+
+--name=venv: the internal kernel name.
+--display-name="Python (venv)": the name that will appear in the Jupyter interface.
+
+

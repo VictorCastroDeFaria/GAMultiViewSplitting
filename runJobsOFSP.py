@@ -2,11 +2,8 @@ import subprocess
 import time
 import os
 
-main_folder = "OFSP_selectedCsvSetsCommands"
+main_folder = "OFSP_OptimizationCommands"
 views_folders = ["5_views", "10_views", "20_views"]
-
-#command_files = os.listdir(command_folder)
-#command_files = sorted(command_files)
 
 for views_folder in views_folders:
 
@@ -41,4 +38,3 @@ for views_folder in views_folders:
 
             # After finishing the batch, remove the file
             os.remove(path)
-            #os.remove(f"{command_folder}/{file}") 

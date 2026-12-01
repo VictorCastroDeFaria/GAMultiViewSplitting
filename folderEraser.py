@@ -1,4 +1,5 @@
 import os
+import argparse
 
 def recursive_erasure(base_folder_path):
     if not os.path.exists(base_folder_path):
@@ -6,15 +7,16 @@ def recursive_erasure(base_folder_path):
         return
         
     # Goes through the entire folder tree
-    for root_folder, subfolders, arquivos in os.walk(base_folder_path, topdown=False):
+    for root_folder, subfolders, files_to_delete in os.walk(base_folder_path, topdown=False):
+
         # Removing files from the folders
-        for arquivo in arquivos:
-            caminho_arquivo = os.path.join(root_folder, arquivo)
+        for file_to_delete in files_to_delete:
+            file_to_delete_path = os.path.join(root_folder, file_to_delete)
             try:
-                os.remove(caminho_arquivo)
-                print(f"Arquivo removido: {caminho_arquivo}")
+                os.remove(file_to_delete_path)
+                print(f"Removed file: {file_to_delete_path}")
             except Exception as e:
-                print(f"Erro ao remover arquivo {caminho_arquivo}: {e}")
+                print(f"Error on removing file {file_to_delete_path}: {e}")
 
         # Remove the empty subfolders
         for subfolder in subfolders:
@@ -25,9 +27,18 @@ def recursive_erasure(base_folder_path):
             except Exception as e:
                 print(f"Error while removing folder {subfolder_path}: {e}")
 
-    print("Processo concluído!")
+    print("Erasure completed!")
 
-folders_to_erase = ["DISMEMBER_NB", "learningCommands_NB"]
+# Creates the parser
+parser = argparse.ArgumentParser(description="Argparse to receive arguments for dismembering the .json files for Learning Steps")
 
-for folder_to_erase in folders_to_erase:
-    recursive_erasure(f"{folder_to_erase}")
+# Folder(s) where the files to delete are stored:
+parser.add_argument("--folder", type=str, help="Folder to have its files erased")
+
+# Extracting the arguments from the parser
+args = parser.parse_args()
+folder_to_erase = args.folder
+
+print("Folder:", folder_to_erase, end = " ") 
+
+recursive_erasure(f"{folder_to_erase}")

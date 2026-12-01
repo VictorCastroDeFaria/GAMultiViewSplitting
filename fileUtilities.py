@@ -13,7 +13,7 @@ def checkFolder(folder_name):
 
 def saveExperimentResults(data_entry, file_path):
     lock_path = file_path + ".lock"
-    lock = FileLock(lock_path, timeout=60)  # waits 5 seconds max
+    lock = FileLock(lock_path, timeout=60)  # waits _timeout_ amount of seconds max
 
     try:
         with lock:

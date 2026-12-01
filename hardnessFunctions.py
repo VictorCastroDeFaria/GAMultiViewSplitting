@@ -18,6 +18,7 @@ def kdn_score(X, y, k):
     
 # kDN estimation for a set of query instances, either by entropy-based or by mean-based estimation
 def querySamplekDN(X, y, k, query_sample, kDN_setting = 'mean'):
+    
     # Fit the Nearest Neighbors model to training data
     nbrs = NearestNeighbors(n_neighbors=k + 1, algorithm='kd_tree', metric='euclidean').fit(X)
     _, indices = nbrs.kneighbors(X)

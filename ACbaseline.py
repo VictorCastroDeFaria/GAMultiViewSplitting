@@ -27,9 +27,6 @@ import argparse
 
 from sklearn.cluster import KMeans
 
-# Cria o parser
-parser = argparse.ArgumentParser(description="Argparse to receive arguments for the AG execution")
-
 
 def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, test_index, n_views):
 
@@ -168,8 +165,11 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
 
     saveExperimentResults(json_data_entry, file_path=json_file_path)
 
+# Creates the parser
+parser = argparse.ArgumentParser(description="Argparse to receive arguments for the Attribute Clustering execution")
+
 # Folder(s) where the datasets are stored:
-parser.add_argument("--folder", type=str, help="Folder where the dataset is stored")
+parser.add_argument("--folder", type=str, help="Folder where the datasets are stored")
 
 # Dataset's filename:
 parser.add_argument("--filename", type=str, help="Dataset's filename")
@@ -186,22 +186,18 @@ random_state = 15
 # Number of Views for the Multi-View Learning
 parser.add_argument("--n_views", type=int, help="Number of Views for the Multi-View Learning") 
 
-# Índices dos exemplos de treinamento (original, que vão virar treino e validação) e teste
+# Indexes for the instances to be used in the (original) training and test sets
 parser.add_argument("--train_index_original", type=int, nargs="+", help="Original Training Set samples indexes")
 parser.add_argument("--test_index", type=int, nargs="+", help="Test Set samples indexes")
 
-# Faz o parsing dos argumentos
+# Extracting the arguments from the parser
 args = parser.parse_args()
-
-# Passagem dos argumentos para variáveis
 
 folder = args.folder
 filename = args.filename
 fold = args.fold
 fold_iteration = args.fold_iteration
-
 n_views = args.n_views
-
 train_index_original = args.train_index_original
 test_index = args.test_index
 
@@ -219,6 +215,9 @@ time.sleep(0.2)
 print("Number of Views:", n_views, end = " ")
 time.sleep(0.2)
 
+saving_folder = f"Results_attrClustering_Baseline_{n_views}_views"
+
+checkFolder(saving_folder)
 
 json_file_path = f"AttributeClustering_{n_views}_views.json"
 csv_file_path = f'AttributeClustering_{n_views}_views.csv'
