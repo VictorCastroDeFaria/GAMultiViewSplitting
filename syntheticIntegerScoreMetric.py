@@ -127,7 +127,7 @@ def trainingFolds(folder, filename, fold, fold_iteration, train_index_original, 
 
     # Make sure to assess the objective function with the original training data, along with the test data
     optimized_mean_accuracy = fitnessFunction(best_view_split, best_n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, kDN_setting = kDN_setting, performance_metric = "accuracy")
-    optimized_split_f1 = fitnessFunction(random_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, kDN_setting = kDN_setting, performance_metric = "f1")
+    optimized_split_f1 = fitnessFunction(best_view_split, n_views, X_train_original_scaled, y_train_original, X_test_scaled, y_test, clf, kDN_setting = kDN_setting, performance_metric = "f1")
 
 
     last_pop_scores = []
