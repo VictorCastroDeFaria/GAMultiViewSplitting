@@ -22,8 +22,10 @@ The full benchmark covers 40 public datasets, 5, 10 and 20 views, and 10-fold cr
 | GAMVS vs. Random FSP, Attribute Clustering, OFSP and single-view, at 5, 10 and 20 views | **12 of 12 comparisons significant at the 1% level** (Sign Test) |
 | Average rank (Friedman + Nemenyi critical-difference diagrams) | GAMVS **ranked first**, statistically superior to every competitor |
 
-<!-- Add the critical-difference diagram for 5 views (thesis Fig. 5.2) here:
-![Critical-difference diagram, 5 views](docs/critical_difference_5views.png) -->
+<!-- Add the critical-difference diagram for 5 views (thesis Fig. 5.2) here: -->
+
+![Sign Test diagram, 5 views](docs/kNN_Accuracy Entropy kDN_5.png)
+![Critical-difference diagram, 5 views](docs/kNN_Accuracy Entropy kDN_5_CD_5_0.png)
 
 **Limitations.** The gains are consistent only when kNN is used both to guide the optimization and to make the final predictions. Single-view kNN remains better on 4 datasets: sonar, gina_prior and the two hill-valley sets.
 
