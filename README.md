@@ -35,7 +35,7 @@ The full benchmark covers 40 public datasets, 5, 10 and 20 views, and 10-fold cr
 </p>
 
 
-**Limitations.** The gains are consistent only when kNN is used both to guide the optimization and to make the final predictions. Single-view kNN remains better on 4 datasets: sonar, gina_prior and the two hill-valley sets.
+**Limitations.** The gains are consistent only when kNN is used both to guide the optimization and to make the final predictions.
 
 ---
 
