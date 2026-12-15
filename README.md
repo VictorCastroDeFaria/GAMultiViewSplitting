@@ -1,183 +1,167 @@
-# GAMultiViewSplitting
-This is the repository for the work described in ["Optimizing view generation in classification datasets" (FARIA et al., 2025)](https://ieeexplore.ieee.org/document/11228428), and part of the doctoral thesis "A Genetic Feature Set Partitioning Approach In Multi-View Learning With Dynamic View Selection". This set of codes optimizes Feature Set Partitioning (FSP) for a set of classification datasets, as to partition them into subsets of features to, then, be used for Multi-View Learning (MvL), both by majority voting and by Dynamic View Selection (DVS).
+# GAMVS: Genetic Algorithm for Multi-View Splitting
 
-In summary, GAMVS is comprised of a Genetic Algorithm (GA) that optimizes the partition (organization) of feature sets into a given number of views (subsets), with the objective of obtaining the greatest performance for these views by MvL. To this end, we employed the DVS aggregation, so that each instance is classified only with the features from the view it is determined to be the easiest to classify. 
+**Problem.** Many classifiers work better when a dataset's features are split into groups ("views") and each group gets its own model. Existing methods build these groups blindly, without considering how the models will be combined afterwards.
 
-This classification difficulty is estimated by the _k-Disagreeing Neighbors_ measure, the percentage of neighboring instances (hereby set to 7) that belongs to a class different than that of the query instance. Since the class label of a test or validation instance is unavailable on the training step, this measure is estimated, either by the _entropy_based_ or the _mean-based kDN_ (further detailed in the references).
+**What GAMVS does.** A genetic algorithm searches for the feature split that maximizes accuracy under **Dynamic View Selection (DVS)**. DVS sends each new sample to the single view in which that sample is easiest to classify. To our knowledge, GAMVS is the first feature-partitioning method designed specifically for DVS.
 
-Therefore, this repository contains implementations of the FSP algorithms Attribute Clustering (AC), Optimal Feature Set Partitioning (OFSP), Genetic Algorithm for Multi-View Splitting (GAMVS) and Random-Based Partitioning. The latter doesn't need an specific implementation, it is embedded into every baseline's optimization codes.
+This repository contains the full experimental code of:
 
-The main objective is to obtain the accuracy and F1 score for every combination of baseline FSP algorithm and MvL aggregation, along with the single-view learning performance score (the learning step considering all features). In total, we explored 40 publicly available datasets, hereby alerady processed, in .csv format.
+> Faria, V. C. N., Cruz, R. M. O., Sabourin, R., Lorena, A. C. **Optimizing view generation in classification datasets.** *2025 International Joint Conference on Neural Networks (IJCNN)*, IEEE. [doi:10.1109/IJCNN64981.2025.11228428](https://doi.org/10.1109/IJCNN64981.2025.11228428)
 
-## Overview of Operations
+It is also the core of the PhD thesis *A Genetic Feature Set Partitioning Approach in Multi-View Learning with Dynamic View Selection* (ITA / Unifesp, 2026).
 
-The main order of operations in this repository is as follows:
+---
 
-1. Initiate the commands to optimize feature sets for a single baseline algorithm (wither AC, OFSP or GAMVS);
-2. Execute the commands described in step 1, and obtain their results;
-3. Segment the .json files for each baseline algorithm, and generate the learning commands;
-4. Execute the learning commands obtained from step 3, and obtain their results.
+## Key results
 
-## Setting the necessary libraries
+The full benchmark covers 40 public datasets, 5, 10 and 20 views, and 10-fold cross-validation × 10 seeds (100 runs per method and dataset).
 
-First of all, create a virtual environment to install the necessary libraries in _requirements.txt_. Here, _venvname_ is whatever the name you choose for the virtual environment.
+| Comparison (kNN, accuracy, mean-based kDN) | Result |
+|---|---|
+| GAMVS vs. single-view kNN (5 views) | GAMVS more accurate on **36 of 40 datasets**, gains of up to **+59%** |
+| GAMVS vs. Random FSP, Attribute Clustering, OFSP and single-view, at 5, 10 and 20 views | **12 of 12 comparisons significant at the 1% level** (Sign Test) |
+| Average rank (Friedman + Nemenyi critical-difference diagrams) | GAMVS **ranked first**, statistically superior to every competitor |
 
-```cmd
-python -m venv <venvname>
-source venvname/bin/activate # Activates the virtual environment in Unix-based machines
-```
+<!-- Add the critical-difference diagram for 5 views (thesis Fig. 5.2) here:
+![Critical-difference diagram, 5 views](docs/critical_difference_5views.png) -->
 
-If you're using a Windows OS, use this instead to activate the virtual environment:
+**Limitations.** The gains are consistent only when kNN is used both to guide the optimization and to make the final predictions. Single-view kNN remains better on 4 datasets: sonar, gina_prior and the two hill-valley sets.
 
-```cmd
-.\venv\Scripts\activate
-```
+---
 
-Follwing the virtual environment activation, install the requirements:
-```cmd
+## How it works
+
+**Pipeline:** genetic algorithm → feature split into views → one kNN per view → Dynamic View Selection.
+
+1. **Encoding.** Each candidate solution is an integer vector with one gene per feature. Each gene's value is the view that receives that feature. Views are relabelled by order of first appearance, so equivalent splits share one encoding.
+2. **Fitness.** The algorithm trains one kNN per view. For each validation sample it estimates the sample's difficulty in every view and predicts with the easiest one. The fitness is the accuracy (or F1 score) of these predictions.
+3. **Difficulty estimate.** We use *k-Disagreeing Neighbors* (kDN), the fraction of a sample's k = 7 nearest neighbours that belong to another class. Test samples have no label, so kDN is estimated from their training neighbours, either by the mean or by an entropy-based estimator.
+4. **Overfitting control.** The training fold is re-split 70/30 (stratified) at every generation. The test fold is never seen during optimization.
+5. **Search.** The GA uses tournament selection, two-point crossover, creep mutation and elitism.
+
+**GA parameters:** population 20, 50 generations, crossover rate 0.5, mutation rate 0.05, elitism 2, random seed 15.
+
+**Baselines included:**
+- Random Feature Set Partitioning (FSP), embedded in every baseline script
+- Attribute Clustering (AC, k-Means on features)
+- Optimal Feature Set Partitioning (OFSP)
+- Single-view learning (all features, one model)
+
+An **unconstrained variant** is also included (Appendix A below). It starts from 20 views and lets the GA reduce the number of views during the search.
+
+---
+
+## Quick start
+
+Requires Python 3.9–3.12 (the pinned NumPy 1.26 does not support newer versions).
+
+```bash
+git clone https://github.com/VictorCastroDeFaria/GAMultiViewSplitting.git
+cd GAMultiViewSplitting
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Basic execution steps
+The 40 preprocessed datasets are already in `allSelectedCsvSets/` (CSV format).
 
-The fundamental steps for each operation is as follows:
+> ⚠️ The full benchmark runs 100 optimizations per dataset, method and number of views. Expect it to take a long time on a single machine. Adjust the number of parallel jobs in the `runJobs*.py` scripts to match your hardware.
 
-### 1. Generating the optimization commands
+---
 
-Select one of the baseline algorithms to partition the datasets' feature spaces (these sets are located in the folder _allSelectedCsvSets_). Then, on a command line terminal, execute one of the commands below:
+## Running the experiments
 
-* For OFSP:
-```bash
-python argparseGeneratorOFSP.py
-```
+The pipeline has four stages. The first two optimize the feature splits; the last two evaluate them on the held-out test folds.
 
-* For AC:
-```bash
-python argparseGeneratorAC.py
-```
+### 1. Generate the optimization commands
 
-* For GAMVS:
-```bash
-python argparseGeneratorScoreMetric.py
-```
+| Method | Command | Output folder |
+|---|---|---|
+| GAMVS | `python argparseGeneratorScoreMetric.py` | `ScoreMetric_OptimizationCommands/` |
+| OFSP | `python argparseGeneratorOFSP.py` | `OFSP_OptimizationCommands/` |
+| AC | `python argparseGeneratorAC.py` | `AC_OptimizationCommands/` |
 
-For each baseline, the output folders are as follows:
+Each output folder has one subfolder per number of views (`5_views`, `10_views`, `20_views`). The subfolders are further split by configuration:
+- **GAMVS:** 4 configurations, combining the optimization metric (accuracy or F1) with the kDN estimator (mean or entropy).
+- **OFSP:** 2 configurations, one per optimization metric.
+- **AC:** no further configuration.
 
-* AC: This is a clustering-based FSP method, so every detail is already embedded in the code;
-```text
-AC_OptimizationCommands/
-├── 5_views
-├── 10_views
-└── 20_views
-```
-* OFSP: Two different settings, one for each score metric (F1 score or Accuracy) the OFSP optimizes towards;
-```text
-OFSP_OptimizationCommands/
-├── metric_accuracy/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-├── metric_f1/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-```
+Each dataset gets 10 command files with 10 commands each, one per fold and seed (100 runs).
 
-* GAMVS: Four different settings, the total of the combinations of the score metrics (F1 and Accuracy) to optimize towards, and how the instance-based difficulty (mean-based or entropy-based) is estimated for instances outside of the training set.
-```text
-ScoreMetric_OptimizationCommands/
-├── kDN_entropy_metric_accuracy/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-├── kDN_entropy_metric_f1/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-├── kDN_mean_metric_accuracy/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-├── kDN_mean_metric_f1/
-│   ├── 5_views
-│   ├── 10_views
-│   └── 20_views
-```
+### 2. Run the optimizations
 
-In each "__views_" subfolder there will be 10 _.txt_ files for each dataset. Each file contains 10 command line commands to be executed on the terminal, totaling 100 optimization experiments for each dataset. These commands won't be executed by a user's input, rather, they are meant to be executed by another python script.
+| Method | Command |
+|---|---|
+| GAMVS | `python runJobsScoreMetric.py` |
+| OFSP | `python runJobsOFSP.py` |
+| AC | `python runJobsAC.py` |
 
-### 2. Optimizing the view splits for each baseline
+Results are saved as `.json` files in new folders prefixed `Results_`. Each file holds the optimized feature split, the random-FSP split and their validation scores.
 
-After generating the optimization commands, type one of the following commands:
-
-* For OFSP:
-```bash
-python runJobsOFSP.py
-```
-
-* For AC:
-```bash
-python runJobsAC.py
-```
-
-* For GAMVS:
-```bash
-python runJobsScoreMetric.py
-```
-
-Each of these Python files will execute one command file at a time, and, by default, execute all 10 commands in each of these files, separately. The amount of optimizations to be executed simultaneously can be adjusted in each of these codes independently, according to one's hardware capabilities.
-
-The optimization will take some time to conclude, so it's wise to execute it at a time the machine won't be needed.
-
-The results will be saved on a newly-created folder with prefix _Results__. Each _.json_ file will contain the feature space splits for the random-based FSP and the baseline of choice, as well as some performance metrics associated with them (accuracy and F1 score with the DVS aggregation, including the single-view learning). 
-
-However, the performance resulta are not drawn from these results files. Instead, they're obtained by generating another set of learning experiments from these results, further explained.
-
-### 3. Generating the classification (learning) commands for the 
-
-Each _.json_ file yielded from the optimizations must first be split individually for each separate experiment, and a command line code is generated to set up its corresponding learning experiment. Hence, you should input the following command, where <folder> is the folder in which the _.json_ results are stored.
+### 3. Generate the learning (test) commands
 
 ```bash
-python jsonDismemberment.py --folder <folder> 
+python jsonDismemberment.py --folder <Results_folder>
 ```
 
-This code creates a greater folder "_DISMEMBER_", and a subfolder "_DISMEMBER_{___}_" that contains the split files. The learning commands are also generated in a newly-created folder "_learningCommands_", and its subfolders come from each of the optimization results files.
+This splits each results file into one file per experiment (folder `DISMEMBER/`). It also writes the matching evaluation commands (folder `learningCommands/`).
 
-The schematic below summarizes the folders generated by the _jsonDismemberment_ script: 
+### 4. Run the evaluation
 
-```text
-DISMEMBER/
-├── DISMEMBER_{___}/
-learningCommands
-├── {____}
-```
-
-Similar to the optimization commands .txt files, the learning files contain 10 commands each, and the code that runs the learning jobs can be adjusted to run less than 10 jobs at once.
-
-### 4. Executing the learning experiments
-
-Similarly to the optimization experiments, the learning experiments are executed all at once, by the following command:
-
-```cmd
+```bash
 python runJobsLearning.py
 ```
 
-For each different setting and number of views, a new folder with prefix "_LEARNING__" will be created and the results therein stored.
+Final accuracy and F1 scores on the test folds are saved in folders prefixed `LEARNING_`. These are the numbers reported in the paper.
 
-## Appendix A: The unconstrained algorithm
+### Appendix A: unconstrained GAMVS
 
-This work also contains the unconstrained GAMVS algorithm, which starts with 20 views (an arbitrarily high amount of views), but is allowed to lower this amount of views as the GA's solutions evolve. There are commands to make use of this setting, detailed below:
-
-1. Generating the optimization commands:
-```cmd
-python argparseGeneratorUnconstrained.py
+```bash
+python argparseGeneratorUnconstrained.py   # generate commands
+python runJobsUnconstrained.py             # run optimization
 ```
 
-2. Executing the optimization:
-```cmd
-python runJobsUnconstrained.py
+Then follow stages 3 and 4 as above.
+
+---
+
+## Repository map
+
+| File | Role |
+|---|---|
+| `syntheticIntegerScoreMetric.py` | GAMVS experiment for one fold (fixed number of views) |
+| `syntheticIntegerScoreMetricUnconstrained.py` | GAMVS experiment for one fold (variable number of views) |
+| `OFSPbaseline.py`, `ACbaseline.py` | Baseline experiments (OFSP; Attribute Clustering with k-Means) |
+| `mainOptimizationFunctions.py` | Core library: solution encoding, GA operators, fitness function, DVS, majority vote, OFSP |
+| `hardnessFunctions.py` | kDN instance hardness and its mean/entropy estimators for unlabelled samples |
+| `learningFunctions.py` | Final aggregation on test folds: DVS, majority vote and stacking |
+| `learningSeparately.py` | Evaluates one experiment on its test fold (commands written by `jsonDismemberment.py`, run by `runJobsLearning.py`) |
+| `argparseGenerator*.py`, `runJobs*.py` | Command generation and parallel job execution |
+| `jsonDismemberment.py`, `fileUtilities.py`, `folderEraser.py` | Results handling and housekeeping |
+| `allSelectedCsvSets/` | The 40 preprocessed benchmark datasets |
+
+---
+
+## Citation
+
+If you use this code, please cite:
+
+```bibtex
+@inproceedings{Faria2025optimizing,
+  author    = {Faria, Victor Castro Nacif de and Cruz, Rafael M. O. and Sabourin, Robert and Lorena, Ana Carolina},
+  title     = {Optimizing view generation in classification datasets},
+  booktitle = {2025 International Joint Conference on Neural Networks (IJCNN)},
+  pages     = {1--8},
+  publisher = {IEEE},
+  year      = {2025},
+  doi       = {10.1109/IJCNN64981.2025.11228428}
+}
 ```
 
-3. You generate and execute the learning commands the same way you do for the other baselines (check sections 3 and 4).
+## Acknowledgements
 
+This work was funded by the São Paulo Research Foundation (FAPESP). It was carried out at the Instituto Tecnológico de Aeronáutica (ITA) and Unifesp, in collaboration with the École de Technologie Supérieure (ÉTS), Montreal.
 
+## License
+
+GNU General Public License v3.0. See [LICENSE](LICENSE).
