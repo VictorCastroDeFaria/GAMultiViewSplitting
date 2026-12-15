@@ -24,8 +24,16 @@ The full benchmark covers 40 public datasets, 5, 10 and 20 views, and 10-fold cr
 
 <!-- Add the critical-difference diagram for 5 views (thesis Fig. 5.2) here: -->
 
-![Sign Test diagram, 5 views](docs/kNN_Accuracy Entropy kDN_5.png)
-![Critical-difference diagram, 5 views](docs/kNN_Accuracy Entropy kDN_5_CD_5_0.png)
+<p align="center">
+  <img src="docs/signtest_accuracy_entropy_5views.png" alt="Sign Test, 5 views" width="700"><br>
+  <em>Figure 1. Sign Test, 5 views (kNN, accuracy, entropy-based kDN): number of datasets where GAMVS wins, ties and loses against each competitor. Vertical lines mark the number of wins needed for significance at 10%, 5% and 1%; GAMVS passes the 1% line against every competitor. "Random DVS" is a random feature split combined with DVS.</em>
+</p>
+
+<p align="center">
+  <img src="docs/cd_accuracy_entropy_5views.png" alt="Critical-difference diagram, 5 views" width="700"><br>
+  <em>Figure 2. Critical-difference diagram, 5 views (Friedman + Nemenyi). Lower rank is better; methods joined by a bar are not significantly different.</em>
+</p>
+
 
 **Limitations.** The gains are consistent only when kNN is used both to guide the optimization and to make the final predictions. Single-view kNN remains better on 4 datasets: sonar, gina_prior and the two hill-valley sets.
 
